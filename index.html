@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="キャラクリ風プロンプトジェネレーター - 画像生成AI用のキャラパーツをクリック選択してプロンプトを生成する最小動作版">
+  <title>キャラクリ風プロンプトジェネレーター</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===================== ヘッダー ===================== -->
+  <header class="app-header">
+    <div class="app-title">
+      <span class="app-logo" aria-hidden="true">🎨</span>
+      <div class="app-title-text">
+        <h1>キャラクリ風プロンプトジェネレーター</h1>
+        <p class="app-subtitle">パーツをクリックしてキャラを組み立て、画像生成用プロンプトを作る</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== 3ペイン本体 ===================== -->
+  <main class="app-layout">
+
+    <!-- ---------- 左ペイン：パーツ選択パネル ---------- -->
+    <section class="pane pane-left" aria-label="パーツ選択パネル">
+      <div class="pane-head">
+        <h2 class="pane-title">パーツ選択</h2>
+        <span class="pane-hint">クリックで選択／解除</span>
+      </div>
+
+      <!-- カテゴリタブ（app.js が window.PROMPT_DATA.categories から描画） -->
+      <nav class="category-tabs" id="categoryTabs" aria-label="カテゴリタブ"></nav>
+
+      <!-- パーツ一覧（app.js が選択中カテゴリのグループ＆タイルを描画） -->
+      <div class="parts-scroll" id="partsPanel" aria-live="polite"></div>
+    </section>
+
+    <!-- ---------- 中央ペイン：プレビュー＆操作バー ---------- -->
+    <section class="pane pane-center" aria-label="プレビューと操作">
+      <div class="pane-head">
+        <h2 class="pane-title">プレビュー</h2>
+        <span class="pane-hint">マネキン風 仮プレビュー</span>
+      </div>
+
+      <div class="preview-stage">
+        <!-- レイヤー順：背景 → 後ろ髪 → 胴体・脚 → 服装 → 腕・手（ポーズ可視化） → 頭部 → 目・口 → 横髪 → 前髪 → アクセサリ → 構図オーバーレイ -->
+        <svg id="previewSvg" viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg"
+             role="img" aria-label="マネキンプレビュー">
+          <defs id="previewDefs"></defs>
+          <g id="layer-bg"></g>
+          <g id="layer-backhair"></g>
+          <g id="layer-body"></g>
+          <g id="layer-clothes"></g>
+          <g id="layer-arms"></g>
+          <g id="layer-head"></g>
+          <g id="layer-face"></g>
+          <g id="layer-sides"></g>
+          <g id="layer-bangs"></g>
+          <g id="layer-accessories"></g>
+          <g id="layer-composition"></g>
+        </svg>
+      </div>
+
+      <!-- 選択中パーツ一覧（app.js が選択中パーツのチップを描画・×で解除） -->
+      <div class="selected-parts" id="selectedParts" aria-live="polite" aria-label="選択中パーツ一覧"></div>
+
+      <!-- 操作バー -->
+      <div class="action-bar" role="toolbar" aria-label="操作バー">
+        <button type="button" class="action-btn" id="btnStyleMode" title="実写／イラストを切り替え">
+          <span class="action-icon" id="styleModeIcon" aria-hidden="true">📷</span>
+          <span id="styleModeLabel">実写</span>
+        </button>
+        <button type="button" class="action-btn" id="btnRandom" title="主要カテゴリをランダム選択">
+          <span class="action-icon" aria-hidden="true">🎲</span>
+          <span>ランダム</span>
+        </button>
+        <button type="button" class="action-btn" id="btnReset" title="選択を初期化">
+          <span class="action-icon" aria-hidden="true">↺</span>
+          <span>リセット</span>
+        </button>
+        <button type="button" class="action-btn" id="btnTheme" title="ライト／ダークを切り替え">
+          <span class="action-icon" id="themeIcon" aria-hidden="true">🌙</span>
+          <span id="themeLabel">ダーク</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ---------- 右ペイン：プロンプト出力パネル ---------- -->
+    <section class="pane pane-right" aria-label="プロンプト出力パネル">
+      <div class="pane-head">
+        <h2 class="pane-title">プロンプト出力</h2>
+      </div>
+
+      <!-- 出力形式トグル -->
+      <div class="format-toggle" role="tablist" aria-label="出力形式">
+        <button type="button" class="format-btn active" id="btnFormatTag" data-format="tag" role="tab" aria-selected="true">タグ系</button>
+        <button type="button" class="format-btn" id="btnFormatNl" data-format="nl" role="tab" aria-selected="false">自然言語系</button>
+      </div>
+
+      <!-- Positive プロンプト -->
+      <div class="prompt-card">
+        <div class="prompt-card-head">
+          <h3 class="prompt-card-title">Positive プロンプト</h3>
+          <button type="button" class="copy-btn" id="btnCopyPositive">
+            <span class="copy-icon" aria-hidden="true">⧉</span>
+            <span>コピー</span>
+          </button>
+        </div>
+        <textarea id="positivePrompt" class="prompt-area" rows="10" readonly spellcheck="false"
+                  placeholder="左のパーツを選ぶとプロンプトが生成されます"></textarea>
+        <div class="copy-feedback" id="feedbackPositive" role="status" aria-live="polite">コピーしました！</div>
+      </div>
+
+      <!-- Negative プロンプト（常時表示・自動プリセット） -->
+      <div class="prompt-card">
+        <div class="prompt-card-head">
+          <h3 class="prompt-card-title">
+            Negative プロンプト
+            <span class="badge-auto">自動プリセット</span>
+          </h3>
+          <button type="button" class="copy-btn" id="btnCopyNegative">
+            <span class="copy-icon" aria-hidden="true">⧉</span>
+            <span>コピー</span>
+          </button>
+        </div>
+        <textarea id="negativePrompt" class="prompt-area" rows="6" readonly spellcheck="false"></textarea>
+        <div class="copy-feedback" id="feedbackNegative" role="status" aria-live="polite">コピーしました！</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================== スクリプト（通常タグ・グローバル変数で連携） ===================== -->
+  <script src="data.js"></script>
+  <script src="svg_parts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
